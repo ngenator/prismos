@@ -21,7 +21,7 @@ jobs:
     name: Rust tests & integration
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -83,7 +83,7 @@ jobs:
           ./target/debug/prismctl --host http://127.0.0.1:8080 card list
 
       - name: Upload headless HUD snapshots
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: headless-hud-snapshots
           path: out/verify/*.png
@@ -93,7 +93,7 @@ jobs:
     name: Scripts & anti-brick checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Shell syntax checks
         run: bash -n scripts/*.sh firmware/initramfs/init firmware/rootfs-overlay/etc/init.d/rcS firmware/rootfs-overlay/usr/bin/prism-wifi
@@ -108,7 +108,7 @@ jobs:
     name: ARMv7 firmware cross-build & QEMU check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install cross-build & QEMU tools
         run: |
