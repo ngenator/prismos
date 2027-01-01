@@ -232,12 +232,11 @@ fn spawn_evdev_reader(queue: Arc<Mutex<VecDeque<Gesture>>>) {
             let mut contacts = 1u8;
             let mut touching = false;
 
-            loop {
-                if let Ok(n) = file.read(&mut buf) {
-                    if n != 16 {
-                        std::thread::sleep(std::time::Duration::from_millis(10));
-                        continue;
-                    }
+            while let Ok(n) = file.read(&mut buf) {
+                if n != 16 {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                    continue;
+                }
                     let ev_type = u16::from_le_bytes([buf[8], buf[9]]);
                     let ev_code = u16::from_le_bytes([buf[10], buf[11]]);
                     let ev_val = i32::from_le_bytes([buf[12], buf[13], buf[14], buf[15]]);
@@ -303,9 +302,6 @@ fn spawn_evdev_reader(queue: Arc<Mutex<VecDeque<Gesture>>>) {
                         }
                         _ => {}
                     }
-                } else {
-                    break;
-                }
             }
         });
     }
@@ -350,7 +346,7 @@ impl DisplayBackend for LinuxHal {
             let _ = fb.seek(SeekFrom::Start(0));
             if self.fb_bpp == 16 {
                 let mut rgb565 = Vec::with_capacity(DISPLAY_WIDTH * DISPLAY_HEIGHT * 2);
-                for px in self.last_rgba.chunks_exact(4) {
+                for px in self.last_rgba.as_chunks::<4>().0 {
                     let r = ((px[0] as f32 * scale) as u16) >> 3;
                     let g = ((px[1] as f32 * scale) as u16) >> 2;
                     let b = ((px[2] as f32 * scale) as u16) >> 3;
@@ -360,7 +356,7 @@ impl DisplayBackend for LinuxHal {
                 let _ = fb.write_all(&rgb565);
             } else {
                 let mut bgra = Vec::with_capacity(FRAMEBUFFER_RGBA_LEN);
-                for px in self.last_rgba.chunks_exact(4) {
+                for px in self.last_rgba.as_chunks::<4>().0 {
                     bgra.push((px[2] as f32 * scale) as u8);
                     bgra.push((px[1] as f32 * scale) as u8);
                     bgra.push((px[0] as f32 * scale) as u8);
@@ -471,7 +467,7 @@ impl WifiBackend for LinuxHal {
     fn add_profile(&mut self, profile: WifiProfile) -> Result<()> {
         self.wifi_profiles.retain(|p| p.ssid != profile.ssid);
         self.wifi_profiles.push(profile);
-        self.wifi_profiles.sort_by(|a, b| b.priority.cmp(&a.priority));
+        self.wifi_profiles.sort_by_key(|a| std::cmp::Reverse(a.priority));
         save_wifi_profiles(&self.data_dir, &self.wifi_profiles)?;
         let _ = Command::new("wpa_cli").args(["-i", "wlan0", "reconfigure"]).status();
         Ok(())

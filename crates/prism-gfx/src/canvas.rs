@@ -98,7 +98,7 @@ impl Default for Canvas {
 impl Canvas {
     pub fn new() -> Self {
         let mut rgba = vec![0u8; FRAMEBUFFER_RGBA_LEN];
-        for px in rgba.chunks_exact_mut(4) {
+        for px in rgba.as_chunks_mut::<4>().0 {
             px[3] = 255;
         }
         Self {
@@ -109,7 +109,7 @@ impl Canvas {
     }
 
     pub fn clear(&mut self, color: Color) {
-        for px in self.rgba.chunks_exact_mut(4) {
+        for px in self.rgba.as_chunks_mut::<4>().0 {
             px[0] = color.r;
             px[1] = color.g;
             px[2] = color.b;
@@ -307,6 +307,7 @@ impl Canvas {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn draw_text(
         &mut self,
         atlas: &mut FontAtlas,
@@ -342,6 +343,7 @@ impl Canvas {
         cursor_x.round() as i32
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn draw_text_wrapped(
         &mut self,
         atlas: &mut FontAtlas,

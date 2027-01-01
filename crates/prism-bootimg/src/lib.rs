@@ -84,7 +84,7 @@ fn align_up(value: usize, page_size: usize) -> usize {
     if page_size == 0 {
         return value;
     }
-    ((value + page_size - 1) / page_size) * page_size
+    value.div_ceil(page_size) * page_size
 }
 
 fn parse_c_string(slice: &[u8]) -> String {
