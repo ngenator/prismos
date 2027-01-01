@@ -113,7 +113,7 @@ jobs:
       - name: Install cross-build & QEMU tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld cpio qemu-user-static e2fsprogs file
+          sudo apt-get install -y clang lld cpio qemu-user e2fsprogs file
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -134,12 +134,13 @@ jobs:
           file target/armv7-unknown-linux-musleabihf/release/prismosd | grep -q "statically linked"
           debugfs -R "ls /usr/bin" out/rootfs.img | grep -q prismosd
 
-      - name: Smoke-test ARMv7 binary under qemu-arm-static
+      - name: Smoke-test ARMv7 binary under QEMU
         run: |
           rm -rf /tmp/prismos-arm-apps /tmp/prismos-arm-data
           mkdir -p /tmp/prismos-arm-apps /tmp/prismos-arm-data
           cp -a apps/. /tmp/prismos-arm-apps/
-          qemu-arm-static target/armv7-unknown-linux-musleabihf/release/prismosd \
+          QEMU_ARM="$(command -v qemu-arm || command -v qemu-arm-static)"
+          "$QEMU_ARM" target/armv7-unknown-linux-musleabihf/release/prismosd \
             --mode headless \
             --script scripts/headless-journey.txt \
             --apps-dir /tmp/prismos-arm-apps \
