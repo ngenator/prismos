@@ -116,7 +116,7 @@ async fn main() -> Result<()> {
                 } else {
                     None
                 };
-                let st = if status_tx.receiver_count() > 0 && tick_count % 3 == 0 {
+                let st = if status_tx.receiver_count() > 0 && tick_count.is_multiple_of(3) {
                     Some(eng.status())
                 } else {
                     None

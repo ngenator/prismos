@@ -17,10 +17,7 @@ pub fn spawn_mdns_responder(hostname: String, port: u16) {
 
         let needle = hostname.to_ascii_lowercase();
         let mut buf = [0u8; 512];
-        loop {
-            let Ok((len, src)) = sock.recv_from(&mut buf) else {
-                break;
-            };
+        while let Ok((len, src)) = sock.recv_from(&mut buf) {
             if len < 12 {
                 continue;
             }

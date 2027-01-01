@@ -1,0 +1,147 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-test-and-integration:
+    name: Rust tests & integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Unit & integration tests
+        run: cargo test --workspace
+
+      - name: Build workspace
+        run: cargo build --workspace
+
+      - name: Headless journey verification
+        run: |
+          rm -rf /tmp/prismos-ci-apps /tmp/prismos-ci-data out/verify
+          mkdir -p /tmp/prismos-ci-apps /tmp/prismos-ci-data
+          cp -a apps/. /tmp/prismos-ci-apps/
+          ./target/debug/prismosd \
+            --mode headless \
+            --script scripts/headless-journey.txt \
+            --apps-dir /tmp/prismos-ci-apps \
+            --data-dir /tmp/prismos-ci-data
+          ls -lh out/verify/*.png
+
+      - name: Live simulator, prismctl & IPC integration
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/prismos-sim-apps /tmp/prismos-sim-data /tmp/prismos-sim.sock /tmp/prismos-ci-shot.png
+          mkdir -p /tmp/prismos-sim-apps /tmp/prismos-sim-data
+          cp -a apps/. /tmp/prismos-sim-apps/
+
+          ./target/debug/prismosd \
+            --mode sim \
+            --listen 127.0.0.1:8080 \
+            --apps-dir /tmp/prismos-sim-apps \
+            --data-dir /tmp/prismos-sim-data \
+            --ipc-socket /tmp/prismos-sim.sock &
+          SIM_PID=$!
+          trap 'kill "$SIM_PID" 2>/dev/null || true; wait "$SIM_PID" 2>/dev/null || true; rm -rf /tmp/prismos-sim-apps /tmp/prismos-sim-data /tmp/prismos-sim.sock /tmp/prismos-ci-shot.png' EXIT
+
+          for _ in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8080/api/v1/status >/dev/null; then
+              break
+            fi
+            sleep 0.25
+          done
+
+          ./target/debug/prismctl --host http://127.0.0.1:8080 status
+          ./target/debug/prismctl --host http://127.0.0.1:8080 card send ci "CI Card" "Integration check" --accent green
+          ./target/debug/prismctl --host http://127.0.0.1:8080 push examples/lua-byo-feed --launch
+          ./target/debug/prismctl --host http://127.0.0.1:8080 screenshot /tmp/prismos-ci-shot.png
+          test -s /tmp/prismos-ci-shot.png
+          ./target/debug/ipc-rust-monitor --socket /tmp/prismos-sim.sock --updates 1
+          python3 examples/ipc-python-notifier/notify_demo.py --socket /tmp/prismos-sim.sock --title "CI IPC" --body "OK"
+          ./target/debug/prismctl --host http://127.0.0.1:8080 card list
+
+      - name: Upload headless HUD snapshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: headless-hud-snapshots
+          path: out/verify/*.png
+          retention-days: 7
+
+  scripts-and-safety:
+    name: Scripts & anti-brick checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Shell syntax checks
+        run: bash -n scripts/*.sh firmware/initramfs/init firmware/rootfs-overlay/etc/init.d/rcS firmware/rootfs-overlay/usr/bin/prism-wifi
+
+      - name: Anti-brick flash guard self-test
+        run: scripts/flash.sh --self-test
+
+      - name: Python IPC example syntax check
+        run: python3 -m py_compile examples/ipc-python-notifier/*.py
+
+  armv7-cross-build:
+    name: ARMv7 firmware cross-build & QEMU check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cross-build & QEMU tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld cpio qemu-user e2fsprogs file
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-unknown-linux-musleabihf
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: armv7-musl
+
+      - name: Fetch Alpine 3.25.1 armv7 minirootfs & sysroot (skip XE24 blobs)
+        run: scripts/fetch.sh --skip-xe24
+
+      - name: Cross-compile static ARMv7 prismosd & build rootfs.img
+        run: scripts/build-firmware.sh
+
+      - name: Verify static ARMv7 binary and rootfs.img contents
+        run: |
+          file target/armv7-unknown-linux-musleabihf/release/prismosd | grep -q "statically linked"
+          debugfs -R "ls /usr/bin" out/rootfs.img | grep -q prismosd
+
+      - name: Smoke-test ARMv7 binary under QEMU
+        run: |
+          rm -rf /tmp/prismos-arm-apps /tmp/prismos-arm-data
+          mkdir -p /tmp/prismos-arm-apps /tmp/prismos-arm-data
+          cp -a apps/. /tmp/prismos-arm-apps/
+          QEMU_ARM="$(command -v qemu-arm || command -v qemu-arm-static)"
+          "$QEMU_ARM" target/armv7-unknown-linux-musleabihf/release/prismosd \
+            --mode headless \
+            --script scripts/headless-journey.txt \
+            --apps-dir /tmp/prismos-arm-apps \
+            --data-dir /tmp/prismos-arm-data

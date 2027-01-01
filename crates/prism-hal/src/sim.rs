@@ -128,7 +128,7 @@ impl SimHal {
         let (_, display_on, brightness, rgba) = self.snapshot_rgba();
         if !display_on || brightness == 0 {
             let mut blank = vec![0u8; FRAMEBUFFER_RGBA_LEN];
-            for px in blank.chunks_exact_mut(4) {
+            for px in blank.as_chunks_mut::<4>().0 {
                 px[3] = 255;
             }
             return framebuffer_to_png(&blank);
@@ -141,6 +141,7 @@ impl SimHal {
         s.audio_events.drain(..).collect()
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn update_env(
         &self,
         battery_pct: Option<u8>,
@@ -266,7 +267,7 @@ impl WifiBackend for SimHal {
         s.wifi_profiles.retain(|p| p.ssid != profile.ssid);
         let ssid = profile.ssid.clone();
         s.wifi_profiles.push(profile);
-        s.wifi_profiles.sort_by(|a, b| b.priority.cmp(&a.priority));
+        s.wifi_profiles.sort_by_key(|a| std::cmp::Reverse(a.priority));
         if s.wifi_enabled {
             s.wifi_connected = true;
             s.wifi_ssid = Some(ssid);
