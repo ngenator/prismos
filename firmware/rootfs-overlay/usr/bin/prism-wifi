@@ -1,0 +1,16 @@
+#!/bin/sh
+# BCM4330 Wi-Fi supervisor & reconnect watchdog for Google Glass XE24.
+CONF="/data/wpa_supplicant.conf"
+while true; do
+  if [ -f "$CONF" ] && command -v wpa_supplicant >/dev/null 2>&1; then
+    if ! pgrep -x wpa_supplicant >/dev/null 2>&1; then
+      ifconfig wlan0 up 2>/dev/null || true
+      iwconfig wlan0 power off 2>/dev/null || true
+      wpa_supplicant -B -i wlan0 -c "$CONF" 2>/dev/null || true
+    fi
+    if ! ip -4 addr show wlan0 2>/dev/null | grep -q "inet "; then
+      udhcpc -i wlan0 -n -q 2>/dev/null || true
+    fi
+  fi
+  sleep 15
+done

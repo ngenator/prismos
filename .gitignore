@@ -1,0 +1,15 @@
+/target/
+/dl/
+/build/
+/out/
+/backup/
+/sysroot/
+/sim-data/
+/firmware/extracted/
+*.img
+*.zip
+*.cpio.gz
+*.tar.gz
+__pycache__/
+*.pyc
+.DS_Store

@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>PrismOS Simulator | Google Glass XE Workbench</title>
+  <link rel="stylesheet" href="/sim.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <h1>PrismOS Simulator</h1>
+      <span class="pill" id="conn-status">Connecting…</span>
+    </div>
+    <nav aria-label="Primary">
+      <a href="/" aria-current="page">Simulator</a>
+      <a href="/companion">Companion Portal</a>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="stage-col" aria-labelledby="prism-heading">
+      <div class="stage-header">
+        <h2 id="prism-heading">640×360 LCoS Prism Output</h2>
+        <div class="toggle-group">
+          <label class="inline-check" for="ar-overlay-toggle">
+            <input type="checkbox" id="ar-overlay-toggle">
+            <span>AR Overlay</span>
+          </label>
+          <label class="inline-check" for="audio-toggle">
+            <input type="checkbox" id="audio-toggle" checked>
+            <span>Bone Audio</span>
+          </label>
+          <button type="button" class="btn-sm" id="btn-screenshot">Save PNG</button>
+        </div>
+      </div>
+
+      <div class="prism-frame" id="prism-frame">
+        <div class="ar-scene" id="ar-scene" aria-hidden="true"></div>
+        <canvas id="hud-canvas" width="640" height="360" aria-label="Google Glass 640 by 360 display output"></canvas>
+      </div>
+
+      <div class="status-bar" id="telemetry-strip">
+        <span id="stat-view">View: —</span>
+        <span id="stat-fps">FPS: —</span>
+        <span id="stat-cpu">CPU: —</span>
+        <span id="stat-bat">Bat: —</span>
+      </div>
+
+      <div class="touchpad-card">
+        <div class="touchpad-head">
+          <h2>Virtual Temple Touchpad</h2>
+          <span class="hint">Drag left/right/down • Click = Tap • Double-click = 2x • Hold = Long</span>
+        </div>
+        <div id="touchpad" class="touchpad" tabindex="0" role="application" aria-label="Virtual Glass touchpad. Click to tap, drag to swipe, or use arrow keys, Enter, Escape, and C.">
+          <span>TOUCHPAD SURFACE</span>
+        </div>
+        <div class="hw-buttons">
+          <button type="button" data-gesture="swipe_backward">← Back</button>
+          <button type="button" data-gesture="tap" class="btn-primary">Tap</button>
+          <button type="button" data-gesture="swipe_forward">Fwd →</button>
+          <button type="button" data-gesture="swipe_down">↓ Home/Sleep</button>
+          <button type="button" data-gesture="two_finger_tap">2-Finger Mute</button>
+          <button type="button" data-gesture="long_press">Hold</button>
+          <button type="button" data-gesture="camera_press">Camera Btn</button>
+          <button type="button" data-gesture="power_press">Power Btn</button>
+        </div>
+      </div>
+
+      <div class="env-card">
+        <h2>Hardware &amp; Sensor Mocks</h2>
+        <div class="env-grid">
+          <div class="field">
+            <label for="sim-bat">Battery: <output id="out-bat">82%</output></label>
+            <input id="sim-bat" type="range" min="0" max="100" value="82">
+          </div>
+          <div class="field">
+            <label for="sim-temp">Thermal: <output id="out-temp">36.5°C</output></label>
+            <input id="sim-temp" type="range" min="20" max="70" step="0.5" value="36.5">
+          </div>
+          <div class="field">
+            <label for="sim-lux">Ambient Lux: <output id="out-lux">240</output></label>
+            <input id="sim-lux" type="range" min="0" max="2000" step="10" value="240">
+          </div>
+          <div class="field">
+            <label for="sim-pitch">IMU Pitch: <output id="out-pitch">0°</output></label>
+            <input id="sim-pitch" type="range" min="-45" max="45" value="0">
+          </div>
+          <label class="inline-check" for="sim-charging">
+            <input id="sim-charging" type="checkbox">
+            <span>Charging</span>
+          </label>
+          <label class="inline-check" for="sim-wifi">
+            <input id="sim-wifi" type="checkbox" checked>
+            <span>Wi-Fi Radio</span>
+          </label>
+          <button type="button" id="btn-tilt-wake" class="btn-sm">Simulate Tilt Wake</button>
+          <button type="button" id="btn-wink" class="btn-sm">Simulate Wink</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="workbench" aria-label="SDK and Device Workbench">
+      <div class="tabs" role="tablist" aria-label="Workbench panels">
+        <button type="button" role="tab" aria-selected="true" aria-controls="panel-apps" id="tab-apps">Apps &amp; Lua</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="panel-cards" id="tab-cards">Cards &amp; Notes</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="panel-wifi" id="tab-wifi">Wi-Fi &amp; Pair</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="panel-logs" id="tab-logs">Live Logs</button>
+      </div>
+
+      <section id="panel-apps" role="tabpanel" aria-labelledby="tab-apps" class="panel">
+        <div class="panel-row">
+          <label for="app-select">Active App</label>
+          <select id="app-select"></select>
+          <button type="button" id="btn-launch-app" class="btn-sm">Launch</button>
+          <button type="button" id="btn-reload-app" class="btn-sm btn-primary">Save &amp; Reload</button>
+          <button type="button" id="btn-new-app" class="btn-sm">New App</button>
+        </div>
+        <div class="field-stack">
+          <label for="editor-manifest">manifest.toml</label>
+          <textarea id="editor-manifest" rows="6" spellcheck="false"></textarea>
+        </div>
+        <div class="field-stack">
+          <label for="editor-lua">main.lua (hot-reloads instantly into Lua 5.4 VM)</label>
+          <textarea id="editor-lua" rows="16" spellcheck="false"></textarea>
+        </div>
+        <div id="app-health-box" class="health-box">Health: —</div>
+      </section>
+
+      <section id="panel-cards" role="tabpanel" aria-labelledby="tab-cards" class="panel" hidden>
+        <form id="form-card" class="stack-form">
+          <h3>Push Live Timeline Card</h3>
+          <label for="card-id">Card ID</label>
+          <input id="card-id" type="text" value="demo" required>
+          <label for="card-title">Title</label>
+          <input id="card-title" type="text" value="Hello Glass" required>
+          <label for="card-body">Body</label>
+          <textarea id="card-body" rows="3" required>Live card pushed from the PrismOS simulator workbench.</textarea>
+          <label for="card-accent">Accent</label>
+          <select id="card-accent">
+            <option value="cyan">Cyan</option>
+            <option value="amber">Amber</option>
+            <option value="green">Green</option>
+            <option value="red">Red</option>
+          </select>
+          <button type="submit" class="btn-primary">Push Live Card</button>
+        </form>
+
+        <form id="form-note" class="stack-form">
+          <h3>Push Note to Notes App</h3>
+          <label for="note-title">Note Title</label>
+          <input id="note-title" type="text" value="Quick Reminder" required>
+          <label for="note-body">Note Text</label>
+          <textarea id="note-body" rows="3" required>Build offline-first wearables with PrismOS.</textarea>
+          <button type="submit">Send to Notes</button>
+        </form>
+
+        <form id="form-notify" class="stack-form">
+          <h3>Send Notification Alert</h3>
+          <label for="notif-title">Alert Title</label>
+          <input id="notif-title" type="text" value="Build Passed" required>
+          <label for="notif-body">Message</label>
+          <input id="notif-body" type="text" value="armv7 firmware image is under 8 MiB." required>
+          <button type="submit">Push Notification</button>
+        </form>
+      </section>
+
+      <section id="panel-wifi" role="tabpanel" aria-labelledby="tab-wifi" class="panel" hidden>
+        <form id="form-wifi" class="stack-form">
+          <h3>Add Wi-Fi Network Profile</h3>
+          <label for="wifi-ssid">SSID</label>
+          <input id="wifi-ssid" type="text" required autocomplete="off">
+          <label for="wifi-psk">Passphrase (blank for open network)</label>
+          <input id="wifi-psk" type="password" autocomplete="off">
+          <button type="submit" class="btn-primary">Save Wi-Fi Profile</button>
+        </form>
+        <div>
+          <h3>Saved Networks</h3>
+          <ul id="wifi-list" class="clean-list"></ul>
+        </div>
+        <div class="stack-form">
+          <h3>Wi-Fi Client Pairing</h3>
+          <p class="hint">Simulator and USB (172.16.42.1) are trusted automatically. Test the 6-digit prism PIN pairing overlay here:</p>
+          <button type="button" id="btn-start-pair">Show 6-Digit Pairing PIN on Glass</button>
+        </div>
+      </section>
+
+      <section id="panel-logs" role="tabpanel" aria-labelledby="tab-logs" class="panel" hidden>
+        <div class="panel-row">
+          <h3>Runtime &amp; SDK Logs</h3>
+          <button type="button" id="btn-clear-logs" class="btn-sm">Clear View</button>
+        </div>
+        <pre id="log-output" class="log-view" aria-label="Live runtime logs"></pre>
+      </section>
+    </aside>
+  </main>
+
+  <dialog id="new-app-dialog" aria-labelledby="new-app-title">
+    <h1 id="new-app-title">Create New Lua App</h1>
+    <form method="dialog" id="new-app-form" class="stack-form">
+      <label for="new-app-id">App ID (lowercase letters, digits, hyphens)</label>
+      <input id="new-app-id" type="text" pattern="[a-z0-9][a-z0-9\-]*" required placeholder="my-hud">
+      <label for="new-app-name">Display Name</label>
+      <input id="new-app-name" type="text" required placeholder="My HUD">
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" formnovalidate autofocus>Cancel</button>
+        <button type="submit" value="create" class="btn-primary">Create &amp; Load</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+  <script src="/sim.js"></script>
+</body>
+</html>

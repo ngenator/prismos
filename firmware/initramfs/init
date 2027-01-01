@@ -1,0 +1,68 @@
+#!/bin/sh
+# PrismOS Early Init (BusyBox POSIX /init)
+# Runs inside Google Glass XE24 Linux 3.4.94 kernel initramfs.
+# Supports normal boot (switches to ext4 rootfs on userdata) and stay-in-RAM rescue mode.
+
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev 2>/dev/null || mount -t tmpfs tmpfs /dev
+mkdir -p /dev/pts /run /tmp /mnt/root
+mount -t devpts devpts /dev/pts 2>/dev/null || true
+
+echo "[prismos-init] Booting PrismOS initramfs on $(uname -r)..."
+
+# Wake LCoS display panel (notle DPI requires disable->enable cycle on XE24 kernel 3.4.94).
+if [ -e /sys/devices/platform/omapdss/display0/enabled ]; then
+  echo 0 > /sys/devices/platform/omapdss/display0/enabled 2>/dev/null || true
+  echo 1 > /sys/devices/platform/omapdss/display0/enabled 2>/dev/null || true
+fi
+
+# Bring up USB RNDIS gadget on 172.16.42.1 for zero-friction tethered provisioning & SSH.
+GADGET="/sys/class/android_usb/android0"
+if [ -d "$GADGET" ]; then
+  echo 0 > "$GADGET/enable" 2>/dev/null || true
+  echo 18d1 > "$GADGET/idVendor" 2>/dev/null || true
+  echo 4ee4 > "$GADGET/idProduct" 2>/dev/null || true
+  echo rndis,acm > "$GADGET/functions" 2>/dev/null || true
+  echo 1 > "$GADGET/enable" 2>/dev/null || true
+fi
+ifconfig lo 127.0.0.1 up 2>/dev/null || true
+if ifconfig rndis0 >/dev/null 2>&1; then
+  ifconfig rndis0 172.16.42.1 netmask 255.255.255.0 up
+elif ifconfig usb0 >/dev/null 2>&1; then
+  ifconfig usb0 172.16.42.1 netmask 255.255.255.0 up
+fi
+
+# Stay-in-RAM rescue mode (boot-rescue.img sets /.prismos-rescue)
+if [ -f /.prismos-rescue ]; then
+  echo "[prismos-init] RESCUE MODE active. USB RNDIS at 172.16.42.1."
+  exec /sbin/getty -L 115200 /dev/ttyO2 2>/dev/null || exec /bin/sh
+fi
+
+# Mount persistent userdata partition (Glass XE eMMC mmcblk0p12) and switch_root.
+ROOT_DEV=""
+for cand in /dev/block/platform/omap/omap_hsmmc.1/by-name/userdata /dev/mmcblk0p12 /dev/mmcblk0p10; do
+  if [ -b "$cand" ]; then
+    ROOT_DEV="$cand"
+    break
+  fi
+done
+
+if [ -n "$ROOT_DEV" ]; then
+  echo "[prismos-init] Mounting rootfs from $ROOT_DEV..."
+  mount -t ext4 -o rw,noatime "$ROOT_DEV" /mnt/root 2>/dev/null || true
+  if [ -x /mnt/root/sbin/init ]; then
+    # Run one-time resize2fs if present
+    if [ -f /mnt/root/.needs-resize ] && [ -x /mnt/root/sbin/resize2fs ]; then
+      /mnt/root/sbin/resize2fs "$ROOT_DEV" && rm -f /mnt/root/.needs-resize
+    fi
+    mount --move /proc /mnt/root/proc
+    mount --move /sys /mnt/root/sys
+    mount --move /dev /mnt/root/dev
+    exec switch_root /mnt/root /sbin/init
+  fi
+fi
+
+echo "[prismos-init] Rootfs not mounted; dropping to rescue shell."
+exec /bin/sh

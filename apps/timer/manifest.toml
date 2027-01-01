@@ -1,0 +1,9 @@
+id = "timer"
+name = "Timer & Stopwatch"
+version = "1.0.0"
+description = "Countdown timer and stopwatch with live timeline card and bone-conduction chime"
+entry = "main.lua"
+icon = "timer"
+enabled = true
+background_tick_ms = 250
+camera_hook = false

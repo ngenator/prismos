@@ -1,0 +1,41 @@
+#!/bin/sh
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+mount -t proc proc /proc 2>/dev/null || true
+mount -t sysfs sysfs /sys 2>/dev/null || true
+mkdir -p /run/prismos /data/apps /data/app-storage /var/run/wpa_supplicant /etc/dropbear
+
+hostname prismos
+ifconfig lo 127.0.0.1 up 2>/dev/null || true
+
+# First-boot copy of bundled editable Lua apps into /data/apps
+if [ ! -f /data/.seeded ] && [ -d /usr/share/prismos/apps ]; then
+  cp -rn /usr/share/prismos/apps/* /data/apps/ 2>/dev/null || true
+  touch /data/.seeded
+fi
+
+# Start key-only Dropbear SSH if installed
+if [ -x /usr/sbin/dropbear ]; then
+  if [ ! -f /etc/dropbear/dropbear_ed25519_host_key ] && [ -x /usr/bin/dropbearkey ]; then
+    /usr/bin/dropbearkey -t ed25519 -f /etc/dropbear/dropbear_ed25519_host_key >/dev/null 2>&1 || true
+  fi
+  /usr/sbin/dropbear -s -g -E 2>/dev/null || true
+fi
+
+# Start USB RNDIS DHCP server for tethered laptop if udhcpd exists
+if [ -f /etc/udhcpd.conf ] && command -v udhcpd >/dev/null 2>&1; then
+  udhcpd /etc/udhcpd.conf 2>/dev/null || true
+fi
+
+# Launch Wi-Fi watchdog in background
+if [ -x /usr/bin/prism-wifi ]; then
+  /usr/bin/prism-wifi &
+fi
+
+# Keep Glass XE24 LCoS display enabled
+if [ -e /sys/devices/platform/omapdss/display0/enabled ]; then
+  echo 0 > /sys/devices/platform/omapdss/display0/enabled 2>/dev/null || true
+  echo 1 > /sys/devices/platform/omapdss/display0/enabled 2>/dev/null || true
+fi
+
+echo "[prismos] rcS complete."

@@ -1,0 +1,9 @@
+id = "byo-feed"
+name = "BYO Feed"
+version = "1.0.0"
+description = "Example BYO HTTP/JSON live-card Lua app with offline demo fallback and Canvas sparkline"
+entry = "main.lua"
+icon = "code"
+enabled = true
+background_tick_ms = 5000
+camera_hook = false

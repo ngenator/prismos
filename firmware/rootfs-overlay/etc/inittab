@@ -1,0 +1,5 @@
+::sysinit:/etc/init.d/rcS
+::respawn:/usr/bin/prismosd --mode hardware --apps-dir /data/apps --data-dir /data --listen 0.0.0.0:8080
+::respawn:-/bin/sh
+::ctrlaltdel:/sbin/reboot
+::shutdown:/bin/umount -a -r

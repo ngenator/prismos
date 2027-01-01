@@ -1,0 +1,9 @@
+id = "notes"
+name = "Notes & Teleprompter"
+version = "1.0.0"
+description = "Offline glanceable notes and auto-scrolling teleprompter for Glass XE"
+entry = "main.lua"
+icon = "note"
+enabled = true
+background_tick_ms = 500
+camera_hook = true

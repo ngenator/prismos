@@ -1,0 +1,45 @@
+# PrismOS Headless End-to-End Journey Script
+snapshot out/verify/01-home-clock.png
+assert_view timeline:0
+assert_fps 30
+
+# Launch bundled Timer Lua app, start it, tick 3s, return Home to see live card
+launch timer
+assert_view app:timer
+gesture tap
+tick 1000
+tick 1000
+tick 1000
+snapshot out/verify/02-timer-running.png
+gesture swipe_down
+assert_view timeline:0
+gesture swipe_forward
+snapshot out/verify/03-timer-live-card.png
+
+# Launch bundled Notes & Teleprompter app
+launch notes
+assert_view app:notes
+gesture tap
+tick 700
+snapshot out/verify/04-notes-teleprompter.png
+gesture swipe_down
+
+# Crash recovery & hot-reload verification
+install_crash broken-demo
+launch broken-demo
+assert_health broken-demo crashed
+snapshot out/verify/05-crash-recovery-card.png
+fix_app broken-demo
+gesture tap
+assert_health broken-demo ok
+snapshot out/verify/06-crash-recovered.png
+gesture swipe_down
+
+# Thermal throttle verification (58C -> 10 fps)
+temp 58.0
+assert_fps 10
+snapshot out/verify/07-thermal-throttled.png
+
+# Pairing PIN overlay verification
+pair_start TestPhone
+snapshot out/verify/08-pairing-pin.png
